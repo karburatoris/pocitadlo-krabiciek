@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Krabičky">
+<meta name="theme-color" content="#0e1217">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAABjklEQVR42u3ZsQ0AIQwEQVdAQEJPlO3GcAOESDgYaSvgJ/lzjLmka+EJBIfgEByCQ3AIDsEhOASH4JDgEByCQ3AIDsEhOASH4BAcEhyCQ3AIDsEhOASH4BAcgkN6jOPk1sfgEByCQ3AIDl8IDjjgkJ1DgkNwCA7BITjkKisjmOCAAw444IADDjjggAMOO4eMYIJDcAgOwSE4BIedw84BBxxwwAGH4BAcgkOusrJzCA7BITgkOASH7BwyggkOwSE4BAcccMABhwSH4BAcgkNwCA65ysrOAQcccMABBxxwwAEHHHDIVVZGMMEhOASH4BAcgsPOYeeAAw444IBDcAgOwSFXWdk5BIfgkOAQHIJDrrIyggkOwSE44IADDjjggMPOITgEh+AQHIJDcAgOO4edAw444IADDjjggAMOOOCQq6yMYIJDcAgOwSE4JDuHnQMOOOAQHDKfy9+K4BAcgkNwSHAIDsEhOASH4BAcgkNwCA7B4QkEh+AQHIJDcAgOwSE4BIfgkOAQHIJDcAgOtaoAxSsNv3kg8ZsAAAAASUVORK5CYII=">
+<title>Počítadlo krabičiek — podľa hrán</title>
+<style>
+  :root{
+    --ink:#0e1217; --panel:#151b23; --panel2:#1b232d; --edge:#27313d;
+    --text:#e7edf3; --muted:#93a0b1; --accent:#ffc24a; --accent-dim:#6f521f;
+    --good:#46d39a; --bad:#ff7a6b;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+    --ui:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(120% 80% at 50% -10%,#16202b 0%,var(--ink) 60%) fixed;
+    color:var(--text); font-family:var(--ui); line-height:1.5;
+    -webkit-font-smoothing:antialiased; padding:22px 16px 60px;
+  }
+  .wrap{max-width:680px;margin:0 auto}
+
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--accent);opacity:.85;margin:0 0 8px}
+  h1{font-size:25px;letter-spacing:-.01em;margin:0 0 6px;font-weight:650}
+  .lede{color:var(--muted);font-size:14.5px;margin:0 0 22px;max-width:52ch}
+  .lede b{color:var(--text);font-weight:600}
+
+  /* dropzone */
+  .drop{display:block;border:1.5px dashed var(--edge);border-radius:16px;background:var(--panel);
+    padding:34px 20px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s}
+  .drop:hover,.drop.over{border-color:var(--accent);background:var(--panel2)}
+  .drop .ic{font-family:var(--mono);font-size:30px;color:var(--accent);line-height:1}
+  .drop .t{margin-top:12px;font-weight:600}
+  .drop .s{margin-top:4px;color:var(--muted);font-size:13px}
+  input[type=file]{display:none}
+
+  /* stage */
+  .stage{display:none}
+  .frame{position:relative;border:1px solid var(--edge);border-radius:14px;overflow:hidden;
+    background:#000;touch-action:none;user-select:none;min-height:80px}
+  .frame img,.frame canvas{display:block;width:100%;height:auto}
+  #photo{-webkit-user-select:none;pointer-events:none}
+  #overlay{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+  .hint{color:var(--muted);font-size:12.5px;margin:9px 2px 0;display:flex;gap:6px;align-items:flex-start}
+  .hint::before{content:"›";color:var(--accent);font-family:var(--mono)}
+  .diag{font-family:var(--mono);font-size:11px;letter-spacing:.02em;color:var(--muted);margin:8px 2px 0;min-height:14px}
+  .diag.ok{color:var(--good)} .diag.warn{color:var(--bad)}
+
+  /* controls */
+  .controls{margin-top:18px;display:grid;gap:16px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+  .lab{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:3px}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:13px;
+    padding:6px 12px;border-radius:7px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#1a1206;font-weight:650}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .slabel{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:6px}
+
+  .actions{display:flex;gap:10px;margin-top:2px}
+  .btn{appearance:none;border:0;border-radius:11px;font:inherit;font-weight:650;cursor:pointer;padding:13px 18px}
+  .btn.primary{background:var(--accent);color:#1a1206;flex:1}
+  .btn.primary:active{transform:translateY(1px)}
+  .btn.ghost{background:var(--panel);color:var(--text);border:1px solid var(--edge)}
+
+  /* result */
+  .result{display:none;margin-top:22px;border:1px solid var(--edge);border-radius:16px;
+    background:linear-gradient(180deg,var(--panel2),var(--panel));overflow:hidden}
+  .result .top{padding:22px 22px 18px;display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--edge)}
+  .count{font-family:var(--mono);font-size:64px;font-weight:700;letter-spacing:-.03em;color:var(--accent);line-height:.9}
+  .count .pm{font-size:22px;color:var(--muted);margin-left:6px}
+  .count-lab{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+  .meta{padding:16px 22px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .meta .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .meta .v{font-family:var(--mono);font-size:16px;margin-top:3px}
+  .note{padding:14px 22px 20px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--edge)}
+  .note b{color:var(--text);font-weight:600}
+
+  footer{margin-top:34px;color:var(--muted);font-size:11.5px;text-align:center;font-family:var(--mono);letter-spacing:.04em}
+  .err{color:var(--bad);font-size:13px;margin-top:10px;display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">Meranie · počet hrán</p>
+  <h1>Počítadlo krabičiek</h1>
+  <p class="lede">Odfoť štós z boku (každá krabička = jedna čiara) a nahraj fotku. Počíta sa podľa
+    <b>počtu hrán</b>, nie podľa výšky — na stlačení štósu nezáleží.</p>
+
+  <label class="drop" id="drop">
+    <div class="ic">＋</div>
+    <div class="t">Nahraj alebo odfoť štós</div>
+    <div class="s">bočný pohľad, hrany vodorovne aj zvislo</div>
+    <input type="file" id="file" accept="image/*">
+  </label>
+  <div class="err" id="err"></div>
+
+  <div class="stage" id="stage">
+    <div class="frame" id="frame">
+      <img id="photo" alt="">
+      <canvas id="overlay"></canvas>
+    </div>
+    <div class="hint" id="hint">Uprav výber: ťahaj <b>vnútri</b> rámika (presun), za <b>úchopy</b> (veľkosť), alebo ťahaj <b>mimo</b> pre nový výber. Vynechaj ruku, kartón a pozadie.</div>
+    <div class="diag" id="diag"></div>
+
+    <div class="controls">
+      <div class="row">
+        <span class="lab">Smer čiar</span>
+        <div class="seg" id="orient">
+          <button data-o="auto" class="on">Auto</button>
+          <button data-o="h">Vodorovné</button>
+          <button data-o="v">Zvislé</button>
+        </div>
+      </div>
+      <div>
+        <div class="slabel"><span class="lab">Citlivosť</span><span id="sensv">stred</span></div>
+        <input type="range" id="sens" min="0" max="100" value="55">
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="run">Spočítať hrany</button>
+        <button class="btn ghost" id="reset">Nová fotka</button>
+      </div>
+    </div>
+
+    <div class="result" id="result">
+      <div class="top">
+        <div>
+          <div class="count" id="countNum">–<span class="pm" id="countPm"></span></div>
+        </div>
+        <div class="count-lab">krabičiek<br>v štóse</div>
+      </div>
+      <div class="meta">
+        <div><div class="k">Rozsah meraní</div><div class="v" id="mRange">–</div></div>
+        <div><div class="k">Rozteč hrán (info)</div><div class="v" id="mPitch">–</div></div>
+      </div>
+      <div class="note" id="note"></div>
+    </div>
+  </div>
+
+  <footer>funguje offline · počíta hrany, nie výšku</footer>
+</div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const fileEl=$("#file"), drop=$("#drop"), stage=$("#stage"), errEl=$("#err"), diag=$("#diag");
+const photo=$("#photo"), overlay=$("#overlay"), frame=$("#frame");
+const octx=overlay.getContext("2d");
+const sens=$("#sens"), sensv=$("#sensv"), runBtn=$("#run"), resetBtn=$("#reset");
+const result=$("#result");
+const dropT=drop.querySelector(".t");
+const ACCENT="#ffc24a";
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+
+const MAXDIM=3000;               // analýzne rozlíšenie (presnosť na husté štósy)
+const DMAX=1400;                 // zobrazovacie rozlíšenie (bezpečné pre canvas limit iOS)
+let gray=null, W=0, H=0;         // analýzny obrázok (grayscale) v plnom rozlíšení
+let scaleD=1;                    // overlay px / analýzny px
+let photoURL=null;               // objectURL zobrazenej fotky
+let roi={x:0,y:0,w:0,h:0};
+let orient="auto";               // auto | h | v
+let lastEdges=null, hasResult=false;
+
+/* ---------- načítanie obrázka ---------- */
+function showErr(m){errEl.textContent=m;errEl.style.display=m?"block":"none";}
+fileEl.addEventListener("change",e=>{const f=e.target.files&&e.target.files[0];if(f)loadFile(f);});
+["dragover","dragenter"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>{const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)loadFile(f);});
+
+function readDataURL(f){return new Promise((res,rej)=>{const r=new FileReader();
+  r.onload=()=>res(r.result); r.onerror=()=>rej(r.error||new Error("read")); r.readAsDataURL(f);});}
+function loadImgEl(src){return new Promise((res,rej)=>{const im=new Image();
+  im.onload=()=>res(im); im.onerror=()=>rej(new Error("decode")); im.src=src;});}
+async function decodeImage(f){
+  // 1) createImageBitmap — používa systémový dekodér (aj HEIC na iOS) a rieši orientáciu
+  if(window.createImageBitmap){
+    try{ return await createImageBitmap(f,{imageOrientation:"from-image"}); }catch(e){}
+    try{ return await createImageBitmap(f); }catch(e){}
+  }
+  // 2) data URL -> <img>
+  try{ return await loadImgEl(await readDataURL(f)); }catch(e){}
+  // 3) blob URL -> <img>
+  const u=URL.createObjectURL(f);
+  try{ return await loadImgEl(u); } finally{ setTimeout(()=>URL.revokeObjectURL(u),0); }
+}
+async function loadFile(f){
+  showErr(""); diag.className="diag"; diag.textContent=""; dropT.textContent="Načítavam fotku…";
+  try{
+    setupImage(await decodeImage(f));
+  }catch(e){
+    dropT.textContent="Nahraj alebo odfoť štós";
+    diag.className="diag warn"; diag.textContent="dekódovanie zlyhalo: "+((e&&e.message)||e);
+    showErr('Túto fotku sa nepodarilo otvoriť. iPhone fotí v HEIC, ktorý sa tu nemusí dať dekódovať — v Nastavenia ▸ Fotoaparát ▸ Formáty zvoľ „Najkompatibilnejšie", alebo fotku ulož/zdieľaj ako JPG (prípadne sprav screenshot) a skús znova.');
+  }
+}
+
+function setupImage(img){
+  const w=img.naturalWidth||img.width, h=img.naturalHeight||img.height;
+  if(!w||!h) throw new Error("nulový rozmer");
+
+  // --- analýzne rozlíšenie (plné, kvôli hustým štósom) ---
+  const sc=Math.min(1,MAXDIM/Math.max(w,h));
+  W=Math.round(w*sc); H=Math.round(h*sc);
+
+  // dočasné analýzne plátno -> grayscale, potom zahodiť (žiadne trvalé veľké plátno)
+  const ac=document.createElement("canvas"); ac.width=W; ac.height=H;
+  const actx=ac.getContext("2d",{willReadFrequently:true});
+  actx.drawImage(img,0,0,W,H);
+  const d=actx.getImageData(0,0,W,H).data;
+  gray=new Float32Array(W*H);
+  for(let i=0,p=0;i<gray.length;i++,p+=4) gray[i]=0.299*d[p]+0.587*d[p+1]+0.114*d[p+2];
+
+  // --- zobrazovacie plátno (malé) -> JPEG -> <img>; canvas limit iOS sa neprejaví ---
+  const ds=Math.min(1,DMAX/Math.max(W,H));
+  const dw=Math.max(1,Math.round(W*ds)), dh=Math.max(1,Math.round(H*ds));
+  const dc=document.createElement("canvas"); dc.width=dw; dc.height=dh;
+  dc.getContext("2d").drawImage(img,0,0,dw,dh);
+  if(img.close) img.close();          // uvoľní ImageBitmap z pamäte
+
+  overlay.width=dw; overlay.height=dh; scaleD=dw/W;
+
+  if(photoURL){ URL.revokeObjectURL(photoURL); photoURL=null; }
+  if(dc.toBlob){
+    dc.toBlob(b=>{ if(b){ photoURL=URL.createObjectURL(b); photo.src=photoURL; }
+                   else { photo.src=dc.toDataURL("image/jpeg",0.92); } }, "image/jpeg",0.92);
+  } else {
+    photo.src=dc.toDataURL("image/jpeg",0.92);
+  }
+
+  dropT.textContent="Nahraj alebo odfoť štós";
+  diag.className="diag ok";
+  diag.textContent="fotka "+w+"×"+h+" px · OK"+(sc<1?" · analýza "+W+"×"+H:"");
+
+  // default ROI = stredných 80 %
+  roi={x:Math.round(W*0.1),y:Math.round(H*0.1),w:Math.round(W*0.8),h:Math.round(H*0.8)};
+  drop.style.display="none"; stage.style.display="block";
+  result.style.display="none"; hasResult=false; lastEdges=null;
+  drawOverlay();
+}
+
+/* ---------- výber oblasti (myš + dotyk): kreslenie / presun / zmena veľkosti ---------- */
+let dragMode=null, activeHandle=null, sx=0, sy=0, startPt=null, startRoi=null;
+
+function toImg(ev){
+  const r=overlay.getBoundingClientRect();
+  return {x:(ev.clientX-r.left)*(W/r.width), y:(ev.clientY-r.top)*(H/r.height)};
+}
+function handlePoints(r){
+  const x=r.x,y=r.y,w=r.w,h=r.h;
+  return {nw:{x,y,c:1}, ne:{x:x+w,y,c:1}, se:{x:x+w,y:y+h,c:1}, sw:{x,y:y+h,c:1},
+          n:{x:x+w/2,y,c:0}, e:{x:x+w,y:y+h/2,c:0}, s:{x:x+w/2,y:y+h,c:0}, w:{x,y:y+h/2,c:0}};
+}
+function pxPerImg(){ const r=overlay.getBoundingClientRect(); return r.width?W/r.width:1; }
+function hitHandle(p){
+  const hitR=pxPerImg()*26;                 // ~26 CSS px hit-rádius (pohodlné na prst)
+  const hs=handlePoints(roi); let best=null,bd=hitR;
+  for(const k in hs){ const d=Math.hypot(p.x-hs[k].x,p.y-hs[k].y); if(d<=bd){bd=d;best=k;} }
+  return best;
+}
+function resizeRoi(r,h,p){
+  let L=r.x,T=r.y,R=r.x+r.w,B=r.y+r.h;
+  const px=clamp(p.x,0,W), py=clamp(p.y,0,H);
+  if(h.includes("w"))L=px; if(h.includes("e"))R=px;
+  if(h.includes("n"))T=py; if(h.includes("s"))B=py;
+  return {x:Math.round(Math.min(L,R)),y:Math.round(Math.min(T,B)),
+          w:Math.round(Math.abs(R-L)),h:Math.round(Math.abs(B-T))};
+}
+overlay.addEventListener("pointerdown",ev=>{
+  if(!gray)return; overlay.setPointerCapture(ev.pointerId);
+  const p=toImg(ev); startPt=p; startRoi={...roi};
+  const hh=hitHandle(p);
+  if(hh){ dragMode="resize"; activeHandle=hh; }
+  else if(p.x>=roi.x&&p.x<=roi.x+roi.w&&p.y>=roi.y&&p.y<=roi.y+roi.h){ dragMode="move"; }
+  else { dragMode="create"; sx=p.x; sy=p.y; }
+  drawOverlay();
+});
+overlay.addEventListener("pointermove",ev=>{
+  if(!dragMode)return;
+  const p=toImg(ev);
+  if(dragMode==="create"){
+    const x=clamp(Math.min(sx,p.x),0,W), y=clamp(Math.min(sy,p.y),0,H);
+    const x2=clamp(Math.max(sx,p.x),0,W), y2=clamp(Math.max(sy,p.y),0,H);
+    roi={x:Math.round(x),y:Math.round(y),w:Math.round(x2-x),h:Math.round(y2-y)};
+  }else if(dragMode==="move"){
+    const nx=clamp(startRoi.x+(p.x-startPt.x),0,W-startRoi.w);
+    const ny=clamp(startRoi.y+(p.y-startPt.y),0,H-startRoi.h);
+    roi={x:Math.round(nx),y:Math.round(ny),w:startRoi.w,h:startRoi.h};
+  }else{
+    roi=resizeRoi(startRoi,activeHandle,p);
+  }
+  drawOverlay();
+});
+function endDrag(){ if(!dragMode)return; dragMode=null; activeHandle=null; drawOverlay();
+  if(hasResult && roi.w>=30 && roi.h>=30) run(); }
+overlay.addEventListener("pointerup",endDrag);
+overlay.addEventListener("pointercancel",()=>{dragMode=null;activeHandle=null;});
+
+/* ---------- prepínače ---------- */
+$("#orient").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  [...e.currentTarget.children].forEach(c=>c.classList.remove("on"));b.classList.add("on");
+  orient=b.dataset.o; if(hasResult) run();});
+function sensWord(v){return v<33?"prísna":v<66?"stred":"voľná";}
+sens.addEventListener("input",()=>{sensv.textContent=sensWord(+sens.value);
+  if(hasResult){clearTimeout(sens._t);sens._t=setTimeout(run,140);}});
+resetBtn.addEventListener("click",()=>{stage.style.display="none";drop.style.display="block";
+  fileEl.value="";gray=null;lastEdges=null;hasResult=false;
+  if(photoURL){URL.revokeObjectURL(photoURL);photoURL=null;}
+  photo.removeAttribute("src");
+  diag.className="diag";diag.textContent="";});
+runBtn.addEventListener("click",run);
+
+/* ---------- signálové jadro ---------- */
+function detrend(prof,win){const n=prof.length,out=new Float64Array(n),pre=new Float64Array(n+1);
+  for(let i=0;i<n;i++)pre[i+1]=pre[i]+prof[i];const h=win>>1;
+  for(let i=0;i<n;i++){const a=Math.max(0,i-h),b=Math.min(n-1,i+h);out[i]=prof[i]-(pre[b+1]-pre[a])/(b-a+1);}
+  return out;}
+function normalize(s){let m=0;for(const v of s)m+=v;m/=s.length;let sd=0;for(const v of s)sd+=(v-m)*(v-m);
+  sd=Math.sqrt(sd/s.length)||1;const o=new Float64Array(s.length);for(let i=0;i<s.length;i++)o[i]=(s[i]-m)/sd;return o;}
+function autoPeriod(s,minLag,maxLag){
+  const n=s.length, ac=new Float64Array(maxLag+1);
+  for(let L=0;L<=maxLag;L++){let c=0;for(let i=0;i+L<n;i++)c+=s[i]*s[i+L];ac[L]=c/(n-L);}
+  const ac0=ac[0]||1; for(let L=0;L<=maxLag;L++)ac[L]/=ac0;
+  let L0=minLag;                                  // koniec hlavného laloka = prvý lag pod nulou
+  for(let L=1;L<=maxLag;L++){if(ac[L]<0){L0=Math.max(minLag,L);break;}}
+  let best=L0,bv=-1e9;
+  for(let L=L0;L<=maxLag;L++){if(ac[L]>bv){bv=ac[L];best=L;}}
+  return {period:best,strength:bv};}
+function findPeaks(s,minDist,thr){const cand=[];
+  for(let i=1;i<s.length-1;i++)if(s[i]>=s[i-1]&&s[i]>s[i+1]&&s[i]>thr)cand.push(i);
+  cand.sort((a,b)=>s[b]-s[a]);const used=new Uint8Array(s.length),taken=[];
+  for(const i of cand){if(used[i])continue;taken.push(i);
+    const lo=Math.max(0,i-minDist),hi=Math.min(s.length-1,i+minDist);for(let j=lo;j<=hi;j++)used[j]=1;}
+  taken.sort((a,b)=>a-b);return taken;}
+
+// profil pozdĺž osi; horiz=true => čiary vodorovné (profil cez y, priemer cez stĺpce)
+function profile(horiz,alongLen,acrossCenter,half){
+  const out=new Float64Array(alongLen);
+  for(let a=0;a<alongLen;a++){let sum=0,cnt=0;
+    for(let d=-half;d<=half;d++){const ac=acrossCenter+d;
+      let x,y;
+      if(horiz){x=roi.x+ac;y=roi.y+a; if(x<roi.x||x>=roi.x+roi.w)continue;}
+      else     {x=roi.x+a; y=roi.y+ac; if(y<roi.y||y>=roi.y+roi.h)continue;}
+      sum+=gray[y*W+x];cnt++;}
+    out[a]=cnt?sum/cnt:0;}
+  return out;
+}
+function countFrom(prof,sensVal){
+  const win=Math.max(9,Math.round(prof.length/25))|1;
+  const s=normalize(detrend(prof,win));
+  const maxLag=Math.max(12,Math.min(Math.round(prof.length/6),(prof.length>>1)-1));
+  const {period}=autoPeriod(s,3,maxLag);
+  const minDist=Math.max(2,Math.round(period*0.60));
+  const thr=0.5 - sensVal/100*0.7;
+  const peaks=findPeaks(s,minDist,thr);
+  return {peaks,period};
+}
+function detectOrient(){
+  function strength(horiz){
+    const alongLen=horiz?roi.h:roi.w, acrossLen=horiz?roi.w:roi.h;
+    const half=Math.max(2,Math.round(acrossLen*0.004)+2), ss=[];
+    for(const fr of [0.3,0.4,0.5,0.6,0.7]){
+      const c=Math.round(acrossLen*fr);
+      if(c-half<0||c+half>=acrossLen)continue;
+      const s=normalize(detrend(profile(horiz,alongLen,c,half),Math.max(9,Math.round(alongLen/25))|1));
+      const maxLag=Math.max(12,Math.min(Math.round(alongLen/6),(alongLen>>1)-1));
+      ss.push(autoPeriod(s,3,maxLag).strength);
+    }
+    if(!ss.length)return -1; ss.sort((a,b)=>a-b); return ss[ss.length>>1];
+  }
+  return strength(true)>=strength(false)?"h":"v";
+}
+
+/* ---------- hlavný beh ---------- */
+function median(a){const b=[...a].sort((x,y)=>x-y);const m=b.length>>1;
+  return b.length%2?b[m]:(b[m-1]+b[m])/2;}
+
+function run(){
+  if(!gray||roi.w<30||roi.h<30){showErr("Vyber väčšiu oblasť s čiarami.");return;}
+  showErr("");
+  const sv=+sens.value;
+  const horiz=(orient==="auto")?(detectOrient()==="h"):(orient==="h");
+  const alongLen=horiz?roi.h:roi.w;
+  const acrossLen=horiz?roi.w:roi.h;
+  const half=Math.max(2,Math.round(acrossLen*0.004)+2);
+
+  const fracs=[0.12,0.20,0.29,0.38,0.47,0.5,0.59,0.68,0.77,0.85];
+  const counts=[], periods=[], strips=[];
+  for(const fr of fracs){
+    const c=Math.round(acrossLen*fr);
+    if(c-half<0||c+half>=acrossLen)continue;
+    const prof=profile(horiz,alongLen,c,half);
+    const {peaks,period}=countFrom(prof,sv);
+    counts.push(peaks.length);periods.push(period);strips.push({center:c,peaks});
+  }
+  if(!counts.length){showErr("Oblasť je príliš úzka — vyber širšiu.");return;}
+
+  const med=Math.round(median(counts));
+  const lo=Math.min(...counts), hi=Math.max(...counts);
+  const pm=Math.max(1,Math.ceil((hi-lo)/2));
+  const pitch=median(periods);
+
+  // reprezentatívny pruh = ten najbližšie k mediánu
+  let rep=strips[0],bestd=1e9;
+  for(let i=0;i<strips.length;i++){const d=Math.abs(counts[i]-med);if(d<bestd){bestd=d;rep=strips[i];}}
+  lastEdges={horiz,peaks:rep.peaks};
+  drawOverlay();
+
+  $("#countNum").firstChild.nodeValue=String(med);
+  $("#countPm").textContent=" ±"+pm;
+  $("#mRange").textContent=lo+"–"+hi+" ks";
+  $("#mPitch").textContent=pitch.toFixed(1)+" px";
+  $("#note").innerHTML="Hodnota je <b>medián zo všetkých pruhov</b>, ±"+pm+" je rozptyl medzi nimi. "+
+    "Toto je počet v <b>jednom viditeľnom štóse</b> — ak je v kartone viac stĺpcov, odfoť a spočítaj každý zvlášť. "+
+    "Rozteč je len informačná, do počtu nevstupuje.";
+  result.style.display="block"; hasResult=true;
+  result.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+
+/* ---------- vykreslenie prekrytia ---------- */
+function drawOverlay(){
+  const ow=overlay.width, oh=overlay.height, s=scaleD;
+  octx.clearRect(0,0,ow,oh);
+  if(!gray) return;
+  const rx=roi.x*s, ry=roi.y*s, rw=roi.w*s, rh=roi.h*s;
+
+  // stmavenie plochy mimo ROI (výber „vyskočí")
+  octx.save();
+  octx.fillStyle="rgba(8,11,15,.60)";
+  octx.beginPath(); octx.rect(0,0,ow,oh); octx.rect(rx,ry,rw,rh);
+  octx.fill("evenodd");
+  octx.restore();
+
+  // detegované hrany (vnútri ROI, pod rámikom)
+  if(lastEdges){
+    octx.save();
+    octx.strokeStyle="rgba(255,194,74,.92)";octx.lineWidth=Math.max(1,ow/900);
+    octx.beginPath();
+    for(const pk of lastEdges.peaks){
+      if(lastEdges.horiz){const y=(roi.y+pk)*s;octx.moveTo(rx,y);octx.lineTo(rx+rw,y);}
+      else{const x=(roi.x+pk)*s;octx.moveTo(x,ry);octx.lineTo(x,ry+rh);}
+    }
+    octx.stroke();octx.restore();
+  }
+
+  // výrazný rámik ROI
+  octx.save();
+  octx.strokeStyle=ACCENT; octx.lineWidth=Math.max(2,ow/300);
+  octx.strokeRect(rx,ry,rw,rh);
+  octx.restore();
+
+  // úchopy (handle) — rohy väčšie, stredy hrán menšie
+  const hs=handlePoints(roi), R=Math.max(7,ow/46);
+  octx.save();
+  octx.lineWidth=Math.max(1.5,ow/420); octx.strokeStyle="rgba(8,11,15,.9)"; octx.fillStyle=ACCENT;
+  for(const k in hs){
+    const pr=hs[k].c?R:R*0.78;
+    octx.beginPath(); octx.arc(hs[k].x*s,hs[k].y*s,pr,0,6.2832);
+    octx.fill(); octx.stroke();
+  }
+  octx.restore();
+}
+</script>
+</body>
+</html>
